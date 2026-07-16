@@ -7,7 +7,6 @@ import sys
 
 import pytest
 
-from core import platform as platform_pkg
 from core.platform import force_utf8_stdio, get_platform, is_windows
 from core.platform.base import PlatformBase
 from core.platform.linux import LinuxPlatform

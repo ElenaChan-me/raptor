@@ -14,7 +14,9 @@ class LinuxFilesystem(FilesystemBase):
     name = "linux"
 
     def app_data_dir(self, app: str) -> Path:
-        root = os.environ.get("XDG_DATA_HOME") or str(self.home_dir() / ".local" / "share")
+        root = os.environ.get("XDG_DATA_HOME") or str(
+            self.home_dir() / ".local" / "share"
+        )
         return Path(root) / app
 
     def app_cache_dir(self, app: str) -> Path:

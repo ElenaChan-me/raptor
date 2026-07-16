@@ -32,7 +32,12 @@ class ProcessResult:
     @property
     def succeeded(self) -> bool:
         """True if the process started and exited zero without being killed."""
-        return self.started and not self.timed_out and not self.killed and self.exit_code == 0
+        return (
+            self.started
+            and not self.timed_out
+            and not self.killed
+            and self.exit_code == 0
+        )
 
 
 class ProcessBase(ABC):

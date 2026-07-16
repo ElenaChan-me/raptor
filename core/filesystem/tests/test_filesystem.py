@@ -55,7 +55,9 @@ class TestPosixBackendsPortableLogic:
         monkeypatch.setenv("XDG_CACHE_HOME", "/xdg/cache")
         fs = LinuxFilesystem()
         assert str(fs.app_data_dir("app")).replace("\\", "/").endswith("/xdg/data/app")
-        assert str(fs.app_cache_dir("app")).replace("\\", "/").endswith("/xdg/cache/app")
+        assert (
+            str(fs.app_cache_dir("app")).replace("\\", "/").endswith("/xdg/cache/app")
+        )
 
     def test_linux_xdg_fallback(self, monkeypatch):
         from core.filesystem.linux import LinuxFilesystem

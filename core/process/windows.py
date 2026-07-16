@@ -88,7 +88,9 @@ class WindowsProcess(ProcessBase):
             flags |= win32job.JOB_OBJECT_LIMIT_JOB_MEMORY
 
         if self.cpu_seconds:
-            basic["PerJobUserTimeLimit"] = int(self.cpu_seconds * _HUNDRED_NS_PER_SECOND)
+            basic["PerJobUserTimeLimit"] = int(
+                self.cpu_seconds * _HUNDRED_NS_PER_SECOND
+            )
             flags |= win32job.JOB_OBJECT_LIMIT_JOB_TIME
 
         basic["LimitFlags"] = flags
