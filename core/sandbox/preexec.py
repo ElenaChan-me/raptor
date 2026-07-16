@@ -14,8 +14,14 @@ restrict_self.
 import json
 import logging
 import os
-import resource
 from pathlib import Path
+
+try:
+    import resource  # POSIX-only; absent on Windows.
+except ImportError:  # pragma: no cover - Windows path
+    # The functions below that use ``resource`` run inside preexec_fn, which is
+    # only used by the POSIX sandbox backend — never reached on Windows.
+    resource = None  # type: ignore[assignment]
 
 from . import state
 from ._fork_safe_warn import warn_post_fork
