@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/gadievron/raptor/docs/json-schema/scan.schema.json",
+  "title": "RAPTOR scan --json report (DRAFT)",
+  "description": "Placeholder contract for 'raptor.py scan --json'. Finalised once scan runs end-to-end on Windows (Phase 3). Until then the shape is not guaranteed.",
+  "type": "object",
+  "properties": {
+    "mode": { "const": "scan" },
+    "status": { "type": "string", "enum": ["ok", "error"] }
+  },
+  "required": ["mode"],
+  "additionalProperties": true
+}

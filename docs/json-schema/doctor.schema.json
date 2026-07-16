@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/gadievron/raptor/docs/json-schema/doctor.schema.json",
+  "title": "RAPTOR doctor --json report",
+  "description": "Machine-readable platform/sandbox report emitted by `raptor.py doctor --json`. This is the stable contract RAPTOR Studio (GUI) consumes; the CLI implementation is not part of the contract.",
+  "type": "object",
+  "required": [
+    "platform",
+    "pythonVersion",
+    "raptorVersion",
+    "supported",
+    "supportedFeatures",
+    "unsupportedFeatures",
+    "sandbox"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "platform": {
+      "type": "string",
+      "description": "Host OS as reported by platform.system() (e.g. \"Windows\", \"Linux\", \"Darwin\")."
+    },
+    "pythonVersion": { "type": "string", "examples": ["3.12.10"] },
+    "raptorVersion": { "type": "string", "examples": ["3.0.0"] },
+    "supported": {
+      "type": "boolean",
+      "description": "True if RAPTOR supports this platform."
+    },
+    "supportedFeatures": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["JobObject", "Timeout", "MemoryLimit", "CpuLimit", "ProcessTreeKill", "UTF8"]
+      }
+    },
+    "unsupportedFeatures": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["AppContainer", "RestrictedToken", "LowIntegrity", "WDAC", "HyperV"]
+      }
+    },
+    "user": { "type": "string" },
+    "isAdmin": { "type": "boolean" },
+    "integrityLevel": {
+      "type": ["string", "null"],
+      "description": "Windows integrity level (Low/Medium/High/System) or null off Windows."
+    },
+    "protectionLevel": { "type": ["string", "null"] },
+    "sandbox": {
+      "type": "object",
+      "required": ["available", "level", "backend"],
+      "additionalProperties": true,
+      "properties": {
+        "available": { "type": "boolean" },
+        "level": { "type": "string", "enum": ["None", "Basic", "Kernel"] },
+        "backend": {
+          "type": "string",
+          "examples": ["job-object", "process-group+rlimit", "landlock+seccomp", "none"]
+        },
+        "jobObject": { "type": "boolean" },
+        "processTreeKill": { "type": "boolean" },
+        "memoryLimit": { "type": "boolean" },
+        "cpuLimit": { "type": "boolean" },
+        "timeout": { "type": "boolean" },
+        "restrictedToken": { "type": "boolean" },
+        "appContainer": { "type": "boolean" }
+      }
+    }
+  }
+}
