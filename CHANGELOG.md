@@ -1,0 +1,43 @@
+# Changelog
+
+Notable changes to this fork. The base RAPTOR version is unchanged
+(`RaptorConfig.VERSION`); the fork marker uses SemVer build metadata so
+compatibility is explicit: `3.0.0+windows.1`.
+
+## [3.0.0+windows.1] — native Windows support
+
+Additive Windows support. **No Linux/macOS behaviour changed**; existing CLI
+options are unchanged.
+
+### Added
+- `core/platform/` — OS abstraction: user identity, admin/root detection,
+  Windows integrity level, UTF-8 forcing, null device.
+- `core/process/` — managed process (start/wait/cancel/timeout/exit, UTF-8),
+  with a Windows **Job Object** backend (process-tree kill, memory cap, CPU-time
+  cap) and a POSIX process-group backend.
+- `core/filesystem/` — home/temp/app-data/cache dirs, executable bit, Windows
+  long-path handling (`pathlib`).
+- `core/sandbox/` — Level-1 cross-platform sandbox (`base.py` + `windows.py` /
+  `linux.py` / `macos.py`) with machine-readable `SandboxCapabilities`.
+- `doctor --json` — GUI-facing report (platform, version, supported/unsupported
+  features, sandbox), plus a Windows platform section in the text output.
+  JSON Schema: `docs/json-schema/doctor.schema.json`.
+- CI: `.github/workflows/windows-support.yml` (Ubuntu + Windows × Python
+  3.10–3.13: smoke commands, py_compile, pytest, ruff, black, mypy).
+- Docs: `WINDOWS_SUPPORT.md`, `docs/windows/{ARCHITECTURE,MIGRATION,PHASE1_OS_DEPENDENCY_INVENTORY}.md`.
+- Windows unit tests for platform/process/filesystem/sandbox/doctor/env.
+
+### Fixed (Windows only; POSIX unchanged)
+- `core/sandbox/preexec.py` — guard POSIX `import resource` so `core.sandbox`
+  imports on Windows.
+- `core/startup/init.py` — route root check through the platform layer
+  (`os.getuid` is POSIX-only), use `shutil.disk_usage` instead of `os.statvfs`,
+  no-op POSIX permission tightening on Windows, report the Job Object sandbox.
+- `core/config/__init__.py` — allowlist Windows-essential env vars (SystemRoot,
+  etc.) so child interpreters initialise; force child UTF-8. Unblocks `scan`.
+- `raptor.py` — force UTF-8 stdio at entry (no cp932 crashes).
+
+### Not included (Level 2, future)
+- Restricted Token / AppContainer / Low-Integrity / WDAC / Hyper-V isolation.
+- Full Windows execution wiring for `scan` / `sca` / `agentic` (they *launch*;
+  end-to-end runs are the next phase).
