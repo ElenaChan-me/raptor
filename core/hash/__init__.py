@@ -152,9 +152,13 @@ def sha256_tree(
         if not p.is_file():
             continue
         try:
+            # O_NOFOLLOW is POSIX-only; absent on Windows. Same getattr(...)
+            # fallback the line already uses for O_CLOEXEC.
             fd = __os.open(
                 str(p),
-                __os.O_RDONLY | __os.O_NOFOLLOW | getattr(__os, "O_CLOEXEC", 0),
+                __os.O_RDONLY
+                | getattr(__os, "O_NOFOLLOW", 0)
+                | getattr(__os, "O_CLOEXEC", 0),
             )
         except OSError:
             # ELOOP on race-introduced symlink, ENOENT on

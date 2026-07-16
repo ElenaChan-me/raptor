@@ -82,23 +82,30 @@ def safe_run_mkdir(path: Union[Path, str]) -> None:
             f"(may be a symlink or regular file)"
         )
 
-    euid = os.geteuid()
-    if st.st_uid != euid:
-        raise UnsafeRunDirError(
-            f"output dir not owned by current user "
-            f"(uid {st.st_uid} ≠ {euid}): {path}"
-        )
+    # POSIX ownership / mode-bit checks. Windows has no POSIX uid or
+    # world/group-writable mode bits, so these are inert there — the platform
+    # layer returns None for user_id() and we skip them (the S_ISDIR check
+    # above, which is portable, still guards against symlink/file swaps).
+    from core.platform import get_platform
 
-    if st.st_mode & 0o002:
-        raise UnsafeRunDirError(
-            f"output dir is world-writable "
-            f"(mode {oct(st.st_mode & 0o777)}): {path} "
-            f"— chmod o-w to use, or move the dir"
-        )
+    euid = get_platform().user_id()
+    if euid is not None:
+        if st.st_uid != euid:
+            raise UnsafeRunDirError(
+                f"output dir not owned by current user "
+                f"(uid {st.st_uid} ≠ {euid}): {path}"
+            )
 
-    if st.st_mode & 0o020:
-        logger.warning(
-            f"output dir is group-writable "
-            f"(mode {oct(st.st_mode & 0o777)}, gid {st.st_gid}): {path} "
-            f"— attacker injection possible if group has untrusted members"
-        )
+        if st.st_mode & 0o002:
+            raise UnsafeRunDirError(
+                f"output dir is world-writable "
+                f"(mode {oct(st.st_mode & 0o777)}): {path} "
+                f"— chmod o-w to use, or move the dir"
+            )
+
+        if st.st_mode & 0o020:
+            logger.warning(
+                f"output dir is group-writable "
+                f"(mode {oct(st.st_mode & 0o777)}, gid {st.st_gid}): {path} "
+                f"— attacker injection possible if group has untrusted members"
+            )
