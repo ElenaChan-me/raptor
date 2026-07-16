@@ -392,6 +392,14 @@ class RaptorConfig:
         "DEBIAN_FRONTEND",
         # Python runtime flag we set ourselves.
         "PYTHONUNBUFFERED",
+        # Windows-essential variables. The Windows Python interpreter cannot
+        # initialise without SystemRoot (CryptGenRandom / hash randomisation)
+        # and needs these for path / temp / executable resolution. Python
+        # upper-cases env keys on Windows, so these match; they are unset on
+        # POSIX, making this a harmless no-op there.
+        "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT",
+        "TEMP", "TMP", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",
+        "USERPROFILE", "APPDATA", "LOCALAPPDATA",
         # Trust markers — libexec/ scripts inspect these to verify they
         # were invoked from a trusted parent (bin/raptor, bin/cve-diff,
         # or Claude Code). Pure boolean flags; not shell-interpreted.
@@ -819,6 +827,11 @@ class RaptorConfig:
             if _userbase is not None:
                 env["PYTHONUSERBASE"] = _userbase
         env["PYTHONUNBUFFERED"] = "1"
+        # Force UTF-8 in child interpreters so their stdio/help/report output
+        # works on Windows consoles (legacy codepages like cp932 cannot encode
+        # RAPTOR's glyphs). Harmless on POSIX, where stdio is already UTF-8.
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
         return env
 
     # LLM provider API-key env vars.  These are intentionally NOT in
