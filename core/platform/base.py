@@ -64,6 +64,18 @@ class PlatformBase(ABC):
         """Return the null device path (``/dev/null`` or ``NUL``)."""
         return os.devnull
 
+    def total_ram_mb(self) -> int:
+        """Total physical RAM in MB, or a conservative fallback.
+
+        POSIX default via ``os.sysconf``; Windows overrides (no ``sysconf``).
+        """
+        try:
+            pages = os.sysconf("SC_PHYS_PAGES")
+            page_size = os.sysconf("SC_PAGE_SIZE")
+            return pages * page_size // (1024 * 1024)
+        except (AttributeError, ValueError, OSError):
+            return 32768
+
     def integrity_level(self) -> Optional[str]:
         """Windows integrity level (``"Low"``/``"Medium"``/``"High"``...).
 

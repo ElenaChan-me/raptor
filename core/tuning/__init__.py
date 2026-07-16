@@ -59,13 +59,14 @@ _DEFAULTS = {
 
 
 def _detect_total_ram_mb() -> int:
-    """Return total system RAM in MB, or a conservative fallback."""
-    try:
-        pages = os.sysconf("SC_PHYS_PAGES")
-        page_size = os.sysconf("SC_PAGE_SIZE")
-    except (ValueError, OSError):
-        return 32768
-    return pages * page_size // (1024 * 1024)
+    """Return total system RAM in MB, or a conservative fallback.
+
+    Delegates to the platform layer: os.sysconf is POSIX-only, so Windows
+    provides its own implementation there (keeps OS specifics out of tuning).
+    """
+    from core.platform import get_platform
+
+    return get_platform().total_ram_mb()
 
 
 def _detect_ram_mb() -> int:

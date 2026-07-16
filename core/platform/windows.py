@@ -39,6 +39,15 @@ class WindowsPlatform(PlatformBase):
         except Exception:
             return False
 
+    def total_ram_mb(self) -> int:
+        try:
+            import win32api  # type: ignore
+
+            total_phys = win32api.GlobalMemoryStatusEx()["TotalPhys"]
+            return int(total_phys // (1024 * 1024))
+        except Exception:
+            return 32768
+
     def integrity_level(self) -> Optional[str]:
         try:
             import win32api  # type: ignore
