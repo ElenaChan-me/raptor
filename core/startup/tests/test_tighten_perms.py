@@ -1,6 +1,7 @@
 """Tests for _tighten_config_perms() — auto-chmod of ~/.config/raptor/models.json."""
 
 import os
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,6 +10,10 @@ from unittest.mock import patch
 from core.startup.init import _tighten_config_perms
 
 
+@unittest.skipIf(
+    sys.platform == "win32",
+    "POSIX permission tightening is a no-op on Windows (no mode/ownership model).",
+)
 class TestTightenConfigPerms(unittest.TestCase):
 
     def _make_file(self, d: Path, mode: int) -> Path:

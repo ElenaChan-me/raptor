@@ -35,11 +35,11 @@ def _run_check_env(monkeypatch):
     """Invoke check_env with the noisy sandbox / disk side checks
     stubbed out. We're testing only the new session-context branch.
     """
-    # Sandbox probes shell out; disk reads statvfs. Both are
+    # Sandbox probes shell out; disk reads shutil.disk_usage. Both are
     # noisy and orthogonal to the env-file check — patch them
     # away so the test stays focused.
-    monkeypatch.setattr("os.statvfs", lambda _: type(
-        "S", (), {"f_bavail": 10**9, "f_frsize": 4096}
+    monkeypatch.setattr("shutil.disk_usage", lambda _: type(
+        "S", (), {"total": 10**12, "used": 0, "free": 10**9}
     )())
     return startup_init.check_env(set())
 
