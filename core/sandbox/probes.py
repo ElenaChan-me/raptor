@@ -24,6 +24,14 @@ logger = logging.getLogger(__name__)
 
 def check_sandbox_available() -> bool:
     """Check if any sandboxing is available (network at minimum)."""
+    import platform as _platform
+
+    if _platform.system() == "Windows":
+        # Windows provides the Level-1 Job Object sandbox
+        # (core.sandbox.windows.WindowsSandbox): process-tree kill plus
+        # memory/CPU/timeout caps. No user namespaces or Landlock, but a
+        # working Basic sandbox nonetheless.
+        return True
     return check_net_available()
 
 

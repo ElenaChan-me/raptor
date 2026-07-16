@@ -80,6 +80,13 @@ def _tighten_config_perms(path: Path) -> str | None:
 
     The caller routes the string; this helper does not log or print.
     """
+    # POSIX permission bits (and the O_NOFOLLOW/fchmod hardening below) are
+    # inert on Windows, which has no POSIX mode/ownership model. No-op there.
+    from core.platform import get_platform
+
+    if get_platform().name == "windows":
+        return None
+
     try:
         st = path.lstat()
     except OSError:
@@ -377,9 +384,12 @@ def check_env(unavailable_features: set) -> tuple[list, list]:
     parts = []
     warnings = []
 
-    # Discourage running as root — RAPTOR executes untrusted code
-    if os.getuid() == 0:
-        warnings.append("Running as root is strongly discouraged — RAPTOR executes untrusted build commands, compiles PoCs, and runs fuzzing targets")
+    # Discourage running privileged — RAPTOR executes untrusted code. Routed
+    # through the platform layer: os.getuid() is POSIX-only (absent on Windows).
+    from core.platform import get_platform
+
+    if get_platform().is_admin():
+        warnings.append("Running as root/administrator is strongly discouraged — RAPTOR executes untrusted build commands, compiles PoCs, and runs fuzzing targets")
 
     # Python version. RAPTOR requires 3.10+: ``packages/
     # exploitability_validation/schemas.py`` (and other sites)
@@ -452,8 +462,10 @@ def check_env(unavailable_features: set) -> tuple[list, list]:
         warnings.append("out/ directory not writable")
 
     try:
-        stat = os.statvfs(str(out_dir if out_dir.exists() else REPO_ROOT))
-        free_bytes = stat.f_bavail * stat.f_frsize
+        # shutil.disk_usage is cross-platform; os.statvfs is POSIX-only.
+        free_bytes = shutil.disk_usage(
+            str(out_dir if out_dir.exists() else REPO_ROOT)
+        ).free
         free_gb = free_bytes / (1024 ** 3)
         parts.append(f"disk {free_gb:.0f} GB free" if free_gb >= 1 else f"disk {free_bytes / (1024**2):.0f} MB free")
         if free_gb < 5 and "/fuzz" not in unavailable_features:
@@ -485,7 +497,19 @@ def check_env(unavailable_features: set) -> tuple[list, list]:
     # Probing is a one-shot subprocess (cached); we report whatever is
     # actually available rather than an all-or-nothing flag.
     try:
-        if sys.platform == "darwin":
+        if sys.platform == "win32":
+            # Windows: Level-1 Job Object sandbox (tree kill + memory/CPU/
+            # timeout caps). No user namespaces / Landlock, but a working
+            # Basic sandbox — reported as available.
+            from core.sandbox.base import get_level1_sandbox
+
+            caps = get_level1_sandbox().capabilities()
+            if caps.available:
+                parts.append(f"sandbox ✓ (job-object, {caps.level})")
+            else:
+                parts.append("sandbox ✗")
+                warnings.append("Subprocess sandboxing unavailable on Windows")
+        elif sys.platform == "darwin":
             from core.sandbox import check_seatbelt_available
             seatbelt_ok = check_seatbelt_available()
             if seatbelt_ok:

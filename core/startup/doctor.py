@@ -52,10 +52,64 @@ from core.security.log_sanitisation import escape_nonprintable
 
 
 _USAGE = (
-    "usage: raptor doctor [--strict] [--verbose]\n"
+    "usage: raptor doctor [--strict] [--verbose] [--json]\n"
     "  --strict     non-zero exit on warnings too (CI gate)\n"
     "  --verbose    include passing checks in the output\n"
+    "  --json       emit a machine-readable report (platform + sandbox) for GUIs\n"
 )
+
+
+def _platform_report() -> dict:
+    """Build the machine-readable platform/sandbox report for ``--json``.
+
+    Self-contained (does not run the full doctor gather) so it is reliable on
+    every OS and directly consumable by RAPTOR Studio.
+    """
+    import platform as _p
+
+    from core.platform import get_platform
+    from core.sandbox.base import get_level1_sandbox
+
+    plat = get_platform()
+    caps = get_level1_sandbox().capabilities()
+    return {
+        "platform": _p.system(),
+        "pythonVersion": _p.python_version(),
+        "user": plat.user_name(),
+        "isAdmin": plat.is_admin(),
+        "integrityLevel": plat.integrity_level(),
+        "protectionLevel": plat.protection_level(),
+        "sandbox": caps.to_dict(),
+    }
+
+
+def _platform_section_text() -> str:
+    """Human-readable Windows platform/sandbox section for the text report."""
+    import platform as _p
+
+    report = _platform_report()
+    sb = report["sandbox"]
+
+    def yn(value: object) -> str:
+        return "yes" if value else "no"
+
+    rows = [
+        ("Operating System", f"{_p.system()} {_p.release()}"),
+        ("Python Version", report["pythonVersion"]),
+        ("Sandbox Available", yn(sb["available"])),
+        ("Sandbox Level", str(sb["level"])),
+        ("Job Object", yn(sb["jobObject"])),
+        ("Memory Limit", yn(sb["memoryLimit"])),
+        ("CPU Limit", yn(sb["cpuLimit"])),
+        ("Restricted Token", yn(sb["restrictedToken"])),
+        ("AppContainer", yn(sb["appContainer"])),
+        ("Integrity Level", str(report["integrityLevel"] or "n/a")),
+        ("Protection Level", str(report["protectionLevel"] or "n/a")),
+    ]
+    width = max(len(label) for label, _ in rows)
+    lines = ["Windows platform", "----------------"]
+    lines += [f"{label.ljust(width)} : {value}" for label, value in rows]
+    return "\n".join(lines)
 
 
 def _build_install_hints(missing_tool_names: List[str]) -> dict:
@@ -309,12 +363,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     argv = list(argv or [])
     strict = False
     verbose = False
+    json_mode = False
     while argv:
         a = argv.pop(0)
         if a == "--strict":
             strict = True
         elif a in ("--verbose", "-v"):
             verbose = True
+        elif a == "--json":
+            json_mode = True
         elif a in ("--help", "-h"):
             # `--help` is a help request, not a usage error: print usage to
             # stdout and exit 0, matching every other raptor.py mode. Pre-fix
@@ -326,6 +383,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         else:
             print(_USAGE, file=sys.stderr)
             return 2
+
+    if json_mode:
+        import json as _json
+
+        print(_json.dumps(_platform_report(), ensure_ascii=False, indent=2))
+        return 0
 
     try:
         gathered = _gather()
@@ -342,6 +405,13 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     text, n_fail, n_warn = _render(*gathered, verbose=verbose)
     print(text)
+
+    # Windows-only platform/sandbox section (additive; other OSes unchanged).
+    import platform as _p
+
+    if _p.system() == "Windows":
+        print("\n" + _platform_section_text())
+
     if n_fail:
         return 1
     if strict and n_warn:
