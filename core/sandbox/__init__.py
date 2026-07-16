@@ -609,6 +609,14 @@ from .seccomp import check_seccomp_available
 # the real definitions live in focused submodules.
 from . import state as _state
 
+# On Windows the POSIX kernel sandbox (context.run: namespaces/Landlock/seccomp)
+# cannot engage. Route run() through the Level-1 Job Object sandbox instead so
+# sandboxed scans work. Additive and Windows-only; Linux/macOS keep context.run.
+import platform as _platform_mod
+
+if _platform_mod.system() == "Windows":
+    from ._windows_run import run  # noqa: F811
+
 _cache_lock = _state._cache_lock
 
 
