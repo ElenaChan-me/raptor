@@ -4,6 +4,26 @@ Notable changes to this fork. The base RAPTOR version is unchanged
 (`RaptorConfig.VERSION`); the fork marker uses SemVer build metadata so
 compatibility is explicit: `3.0.0+windows.1`.
 
+## [3.0.0+windows.2] — native Windows `scan`
+
+`raptor.py scan` now runs to completion on Windows, producing Linux-equivalent
+JSON + SARIF and exit codes. Semgrep runs inside the Level-1 Job Object sandbox.
+
+### Added
+- `core/sandbox/_windows_run.py` — Windows `run()` backed by the Job Object;
+  `core.sandbox.run` dispatches to it on Windows.
+- `core/platform` `total_ram_mb()` (POSIX sysconf / Windows GlobalMemoryStatusEx).
+- CI `scan` job (Ubuntu + Windows): a real Semgrep scan must exit 0 with SARIF.
+- Unit tests for the Windows sandbox `run()`.
+
+### Fixed (Windows only; POSIX unchanged)
+- `core/run/safe_io.py` — skip POSIX ownership/mode checks where there is no
+  POSIX uid (`os.geteuid` is POSIX-only).
+- `core/hash/__init__.py` — `getattr(os, "O_NOFOLLOW", 0)` fallback (like the
+  existing `O_CLOEXEC` handling).
+- `core/tuning/__init__.py` — RAM detection via the platform layer (`os.sysconf`
+  is POSIX-only).
+
 ## [3.0.0+windows.1] — native Windows support
 
 Additive Windows support. **No Linux/macOS behaviour changed**; existing CLI

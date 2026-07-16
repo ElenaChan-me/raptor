@@ -12,9 +12,8 @@ Status is tracked per phase. This document is updated at the end of each phase.
 |------|:-----:|:-----:|:-------:|
 | `doctor` (text) | ✅ | ✅ | ✅ exits 0 |
 | `doctor --json` (GUI report) | ✅ | ✅ | ✅ |
-| `scan` launch (parent + scanner child start) | ✅ | ✅ | ✅ |
-| `scan` full run (needs Semgrep + exec wiring) | ✅ | ✅ | 🚧 Phase 3 |
-| `sca` / `agentic` / `validate` / `web` | ✅ | ✅ | 🚧 Phase 3 |
+| `scan` full run (Semgrep → JSON + SARIF, exit codes) | ✅ | ✅ | ✅ |
+| `sca` / `agentic` / `validate` / `web` full run | ✅ | ✅ | 🚧 next |
 | Level-1 sandbox (Job Object) | n/a | n/a | ✅ |
 | Kernel sandbox isolation | ✅ (Landlock/seccomp/ns) | ⚠️ partial (Seatbelt) | ❌ Level 2 (future) |
 | UTF-8 stdio (no cp932) | ✅ | ✅ | ✅ |
@@ -65,6 +64,21 @@ Reported by `doctor --json`:
 **This is Level 1** — no Restricted Token / AppContainer / Low-Integrity / WDAC /
 Hyper-V isolation. Do not run untrusted targets on Windows expecting Linux-grade
 containment. Those are Level 2 (future).
+
+## `scan` on Windows
+
+`raptor.py scan` runs to completion natively and produces Linux-equivalent
+artifacts:
+
+- **Semgrep** (1.170+) runs natively on Windows and is executed **inside the
+  Level-1 Job Object sandbox** (`core.sandbox.run` dispatches to the Windows
+  Job Object backend; namespaces/Landlock are POSIX-only).
+- **JSON** metrics and **SARIF 2.1.0** (`combined.sarif`) are generated
+  identically to Linux (same scanner code path).
+- **Exit codes** are the shared scanner's (`0` success, `4` all-Semgrep-failed),
+  so they match Linux.
+- Semgrep must be on `PATH` (same requirement as Linux). CodeQL is separate
+  (`--no-codeql` for a Semgrep-only scan).
 
 ## Phase progress
 

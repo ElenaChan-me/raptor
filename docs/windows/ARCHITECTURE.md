@@ -59,6 +59,17 @@ The existing Linux kernel sandbox (`context.py`, `landlock.py`, `seccomp.py`,
 namespaces) is untouched and remains the primary isolation path on Linux/macOS.
 The Level-1 facade is a portable minimum that also gives Windows a real sandbox.
 
+### `scan` execution on Windows
+
+The scanner (`packages/static-analysis/scanner.py`) runs Semgrep through
+`core.sandbox.run`. On Windows that name is bound to `core/sandbox/_windows_run.py`
+(a `subprocess.CompletedProcess`-compatible wrapper over `WindowsProcess`), so
+Semgrep runs **inside a Job Object** — no scanner changes, no scattered OS checks.
+POSIX-only kwargs the scanner passes (`target`, `tool_paths`, `block_network`, …)
+are accepted and ignored; the Job Object provides the isolation. The result
+carries a `sandbox_info` dict (`backend: job-object`, `degraded: true`) for
+callers that read it. Semgrep itself runs natively on Windows (1.170+).
+
 ## Relationship to the existing sandbox package
 
 `core/sandbox/__init__.py` eagerly imports the POSIX kernel-sandbox internals
