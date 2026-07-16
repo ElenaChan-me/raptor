@@ -10,58 +10,90 @@ Status is tracked per phase. This document is updated at the end of each phase.
 
 | Area | Linux | macOS | Windows |
 |------|:-----:|:-----:|:-------:|
-| CLI parsing / help / JSON / SARIF output | ✅ | ✅ | ⏳ planned |
-| `doctor` | ✅ | ✅ | 🚧 blocked by `os.getuid` (Phase 3) |
-| `scan` (Semgrep static analysis) | ✅ | ✅ | 🚧 blocked by `import resource` (Phase 3) |
-| `sca` (dependency analysis) | ✅ | ✅ | ⏳ planned |
-| `agentic` / `validate` | ✅ | ✅ | ⏳ planned |
-| `web` | ✅ | ✅ | ⏳ planned |
-| Kernel sandbox isolation | ✅ (Landlock/seccomp/ns) | ⚠️ partial (Seatbelt) | ❌ degraded (see below) |
+| `doctor` (text) | ✅ | ✅ | ✅ exits 0 |
+| `doctor --json` (GUI report) | ✅ | ✅ | ✅ |
+| `scan` launch (parent + scanner child start) | ✅ | ✅ | ✅ |
+| `scan` full run (needs Semgrep + exec wiring) | ✅ | ✅ | 🚧 Phase 3 |
+| `sca` / `agentic` / `validate` / `web` | ✅ | ✅ | 🚧 Phase 3 |
+| Level-1 sandbox (Job Object) | n/a | n/a | ✅ |
+| Kernel sandbox isolation | ✅ (Landlock/seccomp/ns) | ⚠️ partial (Seatbelt) | ❌ Level 2 (future) |
+| UTF-8 stdio (no cp932) | ✅ | ✅ | ✅ |
 
-Legend: ✅ working · ⚠️ partial · 🚧 in progress · ⏳ planned · ❌ not available.
+Legend: ✅ working · ⚠️ partial · 🚧 in progress · ❌ not available.
+
+## Architecture (OS abstraction)
+
+Windows support is additive and isolated behind responsibility-scoped layers so
+common code never branches on the OS:
+
+```
+core/platform/    user identity, admin/root, integrity level, UTF-8, devnull
+core/process/     managed process: start/wait/cancel/timeout/exit + WindowsProcess (Job Object)
+core/filesystem/  home/temp/app-data/cache, exec bit, long paths (pathlib)
+core/sandbox/     base.py + windows.py/linux.py/macos.py — Level-1 cross-platform sandbox
+```
+
+Each package has `base.py` + `linux.py` / `macos.py` / `windows.py` and a factory
+that selects the backend lazily (`get_platform()`, `get_process_class()`,
+`get_filesystem()`, `get_level1_sandbox()`). No `if os.name`/`platform.system()`
+scattered through business logic.
+
+## Level-1 sandbox (Windows)
+
+Untrusted commands run inside a Windows **Job Object**
+(`core/sandbox/windows.py` → `core/process/windows.py`, via `pywin32`):
+
+* process-tree containment + forced tree kill (`TerminateJobObject` /
+  `KILL_ON_JOB_CLOSE`);
+* memory cap (`JOB_OBJECT_LIMIT_JOB_MEMORY`);
+* CPU-time cap (`JOB_OBJECT_LIMIT_JOB_TIME`, best effort);
+* wall-clock timeout.
+
+Reported by `doctor --json`:
+
+```json
+{
+  "platform": "Windows",
+  "sandbox": {
+    "available": true, "level": "Basic", "jobObject": true,
+    "memoryLimit": true, "cpuLimit": true,
+    "restrictedToken": false, "appContainer": false
+  }
+}
+```
+
+**This is Level 1** — no Restricted Token / AppContainer / Low-Integrity / WDAC /
+Hyper-V isolation. Do not run untrusted targets on Windows expecting Linux-grade
+containment. Those are Level 2 (future).
 
 ## Phase progress
 
-- **Phase 1 — Analysis (done).** Full OS-dependency inventory:
+- **Phase 1 — Analysis (done).**
   [`docs/windows/PHASE1_OS_DEPENDENCY_INVENTORY.md`](docs/windows/PHASE1_OS_DEPENDENCY_INVENTORY.md).
-- Phase 2 — OS abstraction layer (`core/platform/`). *pending approval.*
-- Phase 3 — Windows implementations of `resource`/`pwd`/`fcntl`/`getuid`/paths.
-- Phase 4 — Windows-native replacements (psutil/getpass/msvcrt/Job Objects).
-
-## Not yet supported on Windows
-
-- **Kernel-level sandbox isolation.** The Linux sandbox uses Landlock, seccomp-bpf,
-  and user/mount/net/pid namespaces; macOS uses Seatbelt. Windows has none of these.
-  The planned Windows backend runs untrusted code in a **degraded sandbox** (plain
-  subprocess + Job Object for process-tree kill and memory/CPU caps) and reports the
-  reduced isolation honestly via the existing capability channel. **Do not run
-  untrusted targets on Windows expecting Linux-grade containment.**
-- Namespace/ptrace-based probes, mount-namespace filesystem masking, netns proxy
-  enforcement.
-- Feature paths that shell out to Unix-only tools (`readelf`, `nm`, `objdump`,
-  `sudo`, …) — gated off on Windows until per-feature Windows equivalents land.
+- **Phase 2 — OS abstraction + Level-1 sandbox + doctor (done).** `core/platform`,
+  `core/process` (Job Object), `core/filesystem`, `core/sandbox` Level-1; `doctor`
+  runs natively (exit 0) with `--json`; `scan` launches; UTF-8 forced everywhere.
+- Phase 3 — wire the sandbox execution path so `scan`/`sca`/`agentic` fully run on
+  Windows; Windows implementations for remaining `fcntl`/`pwd` sites.
+- Phase 4 — Windows-native replacements (psutil/getpass) and Level-2 isolation.
 
 ## Known issues (native Windows, current)
 
-1. `doctor` aborts: `AttributeError: module 'os' has no attribute 'getuid'`
-   (`core/startup/init.py:381`).
-2. `scan`/`agentic` abort at import: `ModuleNotFoundError: No module named 'resource'`
-   (`core/sandbox/preexec.py:17`).
-3. `UnicodeEncodeError: 'cp932' codec ...` when printing status glyphs on a
-   Japanese Windows console (stdio not forced to UTF-8).
+- Full `scan`/`sca`/`agentic` execution is not yet wired to the Level-1 sandbox
+  (the scanner *launches*; end-to-end Semgrep-under-sandbox is Phase 3).
+- The kernel-sandbox modules (`context.py`, `landlock.py`, …) remain POSIX-only;
+  `core.sandbox` imports on Windows but those specific backends are inert.
 
 ## Limitations & design constraints
 
-- Windows support is **additive**: no Linux/macOS code is deleted; OS branches live
-  behind `core/platform/` and the sandbox backend dispatch, not scattered inline.
-- UTF-8 is forced for all stdio/log output on every OS; cp932 is never used.
-- All paths go through `pathlib` / the platform layer — no hardcoded POSIX paths.
-- Diffs are kept minimal to remain upstream-mergeable.
+- Windows support is **additive**: no Linux/macOS code deleted; OS branches live
+  behind `core/platform` etc., not scattered inline.
+- UTF-8 is forced for all stdio (parent and spawned children); cp932 is never used.
+- All paths go through `pathlib` / the filesystem layer.
+- Diffs kept minimal to remain upstream-mergeable; uses `pywin32` (not raw ctypes).
 
-## Future work
+## Future work (Level 2+)
 
-- AppContainer / low-integrity / Restricted-Token isolation to raise the Windows
-  sandbox from "degraded" toward Linux parity.
-- GUI machine-facing CLI flags (`--json`, `--progress`, `--quiet`, `--machine`) for
-  RAPTOR Studio integration.
+- Restricted Token / AppContainer / Low-Integrity isolation toward Linux parity.
+- Full Windows execution path for all scan modes.
 - CI matrix (GitHub Actions) running the suite on Ubuntu **and** Windows.

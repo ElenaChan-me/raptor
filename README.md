@@ -47,6 +47,15 @@ It is not polished software. It was built in free time, held together with enthu
 
 RAPTOR stands for Recursive Autonomous Penetration Testing and Observation Robot. We really wanted to call it RAPTOR.
 
+### Windows (native, experimental)
+
+This fork adds native Windows support (Python only — no WSL/Docker/Cygwin). Today
+`raptor.py doctor` (and `doctor --json`) run natively and `scan` launches, backed by
+a Level-1 Job Object sandbox. Linux and macOS are unchanged. See
+[`WINDOWS_SUPPORT.md`](WINDOWS_SUPPORT.md) for status, the OS-abstraction layout, and
+limitations (Windows sandboxing is Level 1 — not Linux-grade isolation). Windows
+needs `pip install pywin32`.
+
 ---
 
 ## Quick Start
