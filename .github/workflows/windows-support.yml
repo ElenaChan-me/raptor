@@ -1,0 +1,112 @@
+name: Windows Support
+
+# Cross-platform verification for the native-Windows support layer
+# (core/platform, core/process, core/filesystem, core/sandbox Level-1, doctor).
+# Complements the repo's existing tests.yml / lint.yml (which run the full
+# suite on Ubuntu); this workflow proves the Windows work on Windows AND that
+# it does not regress Linux, across the supported Python versions.
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "core/platform/**"
+      - "core/process/**"
+      - "core/filesystem/**"
+      - "core/sandbox/**"
+      - "core/startup/**"
+      - "core/config/__init__.py"
+      - "raptor.py"
+      - ".github/workflows/windows-support.yml"
+  push:
+    branches: [ main, windows-support ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install tooling
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pytest-cov ruff black mypy
+          if [ "${{ runner.os }}" = "Windows" ]; then pip install pywin32; fi
+
+      # --- CLI smoke tests (must all exit 0) ---
+      - name: doctor
+        run: python raptor.py doctor
+      - name: doctor --json
+        shell: bash
+        run: |
+          python raptor.py doctor --json > report.json
+          python -c "import json;d=json.load(open('report.json'));assert d['sandbox']['available'];print('sandbox ok:',d['sandbox']['backend'])"
+      - name: scan --help
+        run: python raptor.py scan --help
+      - name: agentic --help
+        run: python raptor.py agentic --help
+      - name: web --help
+        run: python raptor.py web --help
+
+      # --- Static compile ---
+      - name: py_compile (Windows-support modules)
+        shell: bash
+        run: |
+          python -m py_compile \
+            core/platform/*.py core/process/*.py core/filesystem/*.py \
+            core/sandbox/base.py core/sandbox/windows.py \
+            core/sandbox/linux.py core/sandbox/macos.py \
+            core/startup/init.py core/startup/doctor.py \
+            core/sandbox/probes.py core/sandbox/preexec.py raptor.py
+
+      # --- Unit tests + coverage ---
+      - name: pytest (Windows-support unit tests)
+        run: >
+          python -m pytest
+          core/platform/tests core/process/tests core/filesystem/tests
+          core/sandbox/tests/test_level1_sandbox.py
+          core/startup/tests/test_doctor_windows.py
+          core/config/tests/test_safe_env_windows.py
+          --cov=core.platform --cov=core.process --cov=core.filesystem
+          --cov=core.sandbox.base --cov=core.sandbox.windows
+          --cov=core.sandbox.linux --cov=core.sandbox.macos
+          --cov-report=term-missing -q
+
+      # --- Lint / format (scoped to the Windows-support paths) ---
+      - name: ruff
+        shell: bash
+        run: ruff check core/platform core/process core/filesystem core/sandbox/base.py core/sandbox/windows.py core/sandbox/linux.py core/sandbox/macos.py
+
+      - name: black --check
+        shell: bash
+        run: black --check core/platform core/process core/filesystem core/sandbox/base.py core/sandbox/windows.py core/sandbox/linux.py core/sandbox/macos.py
+
+      # mypy on Linux only: on Windows the os stub lacks POSIX names
+      # (getuid/setrlimit/killpg), so the POSIX backends false-positive there.
+      - name: mypy (Ubuntu only)
+        if: runner.os == 'Linux'
+        run: >
+          mypy core/platform core/process core/filesystem
+          core/sandbox/base.py core/sandbox/windows.py
+          core/sandbox/linux.py core/sandbox/macos.py
+          --ignore-missing-imports --exclude tests
