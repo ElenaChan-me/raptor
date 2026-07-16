@@ -53,4 +53,23 @@ def is_windows() -> bool:
     return get_platform().name == "windows"
 
 
-__all__ = ["PlatformBase", "get_platform", "is_windows"]
+def force_utf8_stdio() -> None:
+    """Force UTF-8 encoding on stdout/stderr.
+
+    Windows consoles default to a legacy codepage (e.g. cp932) that cannot
+    encode the glyphs RAPTOR prints (``✓``/``✗``/box drawing), raising
+    ``UnicodeEncodeError``. Reconfiguring to UTF-8 is a no-op where stdio is
+    already UTF-8 (Linux/macOS), so this is safe to call unconditionally at
+    process start. Best effort — never raises.
+    """
+    import sys
+
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+        except (AttributeError, ValueError, OSError):
+            # Redirected to a non-reconfigurable stream (pipe/StringIO): ignore.
+            pass
+
+
+__all__ = ["PlatformBase", "get_platform", "is_windows", "force_utf8_stdio"]
