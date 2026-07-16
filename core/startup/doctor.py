@@ -59,11 +59,22 @@ _USAGE = (
 )
 
 
+def _raptor_version() -> str:
+    """Best-effort RAPTOR version string (never raises)."""
+    try:
+        from core.config import RaptorConfig
+
+        return RaptorConfig.effective_version()
+    except Exception:
+        return "unknown"
+
+
 def _platform_report() -> dict:
     """Build the machine-readable platform/sandbox report for ``--json``.
 
     Self-contained (does not run the full doctor gather) so it is reliable on
-    every OS and directly consumable by RAPTOR Studio.
+    every OS and directly consumable by RAPTOR Studio via a stable JSON schema
+    (see docs/json-schema/doctor.schema.json).
     """
     import platform as _p
 
@@ -72,9 +83,36 @@ def _platform_report() -> dict:
 
     plat = get_platform()
     caps = get_level1_sandbox().capabilities()
+
+    # Derive the feature lists from the sandbox capabilities so the report
+    # stays truthful as backends evolve.
+    supported = []
+    if caps.backend == "job-object":
+        supported.append("JobObject")
+    if caps.timeout:
+        supported.append("Timeout")
+    if caps.memory_limit:
+        supported.append("MemoryLimit")
+    if caps.cpu_limit:
+        supported.append("CpuLimit")
+    if caps.process_tree_kill:
+        supported.append("ProcessTreeKill")
+    supported.append("UTF8")  # forced on every platform
+
+    unsupported = []
+    if not caps.app_container:
+        unsupported.append("AppContainer")
+    if not caps.restricted_token:
+        unsupported.append("RestrictedToken")
+    unsupported.append("LowIntegrity")  # Level-2 isolation, not yet implemented
+
     return {
         "platform": _p.system(),
         "pythonVersion": _p.python_version(),
+        "raptorVersion": _raptor_version(),
+        "supported": plat.name in ("windows", "linux", "macos"),
+        "supportedFeatures": supported,
+        "unsupportedFeatures": unsupported,
         "user": plat.user_name(),
         "isAdmin": plat.is_admin(),
         "integrityLevel": plat.integrity_level(),
@@ -96,6 +134,7 @@ def _platform_section_text() -> str:
     rows = [
         ("Operating System", f"{_p.system()} {_p.release()}"),
         ("Python Version", report["pythonVersion"]),
+        ("RAPTOR Version", report["raptorVersion"]),
         ("Sandbox Available", yn(sb["available"])),
         ("Sandbox Level", str(sb["level"])),
         ("Job Object", yn(sb["jobObject"])),
