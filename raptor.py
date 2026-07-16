@@ -1234,6 +1234,12 @@ For more information, visit: https://github.com/gadievron/raptor
 
 def main():
     """Main entry point for unified RAPTOR launcher."""
+    # Force UTF-8 stdio so RAPTOR's glyph output works on Windows consoles
+    # (legacy codepages like cp932 cannot encode it). No-op on Linux/macOS.
+    from core.platform import force_utf8_stdio
+
+    force_utf8_stdio()
+
     # Pre-process --trust-repo at the top level so it works in any position
     # (`raptor --trust-repo scan /x` or `raptor scan /x --trust-repo`).
     # Sets the cc_trust module flag for in-process / parent-side checks.
