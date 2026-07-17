@@ -115,9 +115,12 @@ the shared mode handlers, so they match Linux.
 - **Phase 2 — OS abstraction + Level-1 sandbox + doctor (done).** `core/platform`,
   `core/process` (Job Object), `core/filesystem`, `core/sandbox` Level-1; `doctor`
   runs natively (exit 0) with `--json`; `scan` launches; UTF-8 forced everywhere.
-- Phase 3 — wire the sandbox execution path so `scan`/`sca`/`agentic` fully run on
-  Windows; Windows implementations for remaining `fcntl`/`pwd` sites.
-- Phase 4 — Windows-native replacements (psutil/getpass) and Level-2 isolation.
+- **Phase 3 — all CLI modes (done).** `scan`/`sca`/`web`/`agentic` run to
+  completion via the Job Object; guarded remaining POSIX-only calls.
+- **Phase 4 — Linux parity + PR prep (done).** Parity harness
+  (`test/windows_parity/`), determinism proof, and
+  [`docs/windows/COMPATIBILITY_REPORT.md`](docs/windows/COMPATIBILITY_REPORT.md).
+- Next — CodeQL on Windows, named-pipe credential dispatcher, Level-2 isolation.
 
 ## Known issues (native Windows, current)
 

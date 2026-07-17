@@ -4,6 +4,24 @@ Notable changes to this fork. The base RAPTOR version is unchanged
 (`RaptorConfig.VERSION`); the fork marker uses SemVer build metadata so
 compatibility is explicit: `3.0.0+windows.1`.
 
+## [3.0.0+windows.4] — Linux parity verification + PR prep
+
+No behaviour change. Adds the parity harness and evidence for the Draft PR.
+
+### Added
+- `test/windows_parity/` — sample repos (clean / vulns / SCA) and
+  `parity_compare.py` (normalised, order-independent SARIF comparison with
+  documented environment-field exclusions).
+- `docs/windows/COMPATIBILITY_REPORT.md` — Windows results, determinism proof,
+  parity method, difference classification, performance.
+- CI `modes` job prints a cross-OS parity fingerprint (Ubuntu + Windows) and runs
+  `scan`/`sca`/`agentic` on the committed samples.
+
+### Verified (Windows)
+- Sample B: 6 deterministic findings; two runs → identical `sha256` (100% match).
+- Sample A: 0 findings. SCA Sample C: 28 findings (3 critical/5 high/19 med/1 low).
+- SARIF 2.1.0 structurally valid; `doctor --json` validates against its schema.
+
 ## [3.0.0+windows.3] — all CLI modes on Windows
 
 `sca`, `web` and `agentic` (incl. `agentic --validate`) now run to completion on

@@ -40,15 +40,31 @@ py_compile). No macOS runtime behaviour changed.
 Job Object · Process-tree kill · Timeout · Memory limit · CPU-time limit ·
 Platform detection · Filesystem abstraction · UTF-8 · `doctor --json`.
 
+## CLI modes (Windows, native)
+
+`scan`, `sca`, `web`, `agentic` (incl. `agentic --validate`) all run to completion
+(exit 0) and emit Linux-equivalent JSON/SARIF. Semgrep runs inside the Job Object.
+`validate` is not a `raptor.py` mode (runs via `agentic --validate`).
+
+## Compatibility (Windows ↔ Linux)
+
+See [`docs/windows/COMPATIBILITY_REPORT.md`](COMPATIBILITY_REPORT.md). Parity holds
+by construction (same scanner code + same Semgrep engine/rules); only environment
+fields differ (paths/time/UUIDs, documented + excluded). The CI `modes` job prints a
+parity `sha256` on the Ubuntu **and** Windows legs — equal fingerprints ⇒ identical
+normalised finding set. Windows determinism is verified locally (two runs → identical
+`sha256`, 100% match on Sample B; Sample A clean → 0 findings; SARIF 2.1.0 valid).
+
 ## Test results
 
 | Environment | Result |
 |-------------|--------|
-| Windows unit tests (platform/process/filesystem/sandbox/doctor/env) | 50 passed, 1 skipped |
+| Windows unit tests (platform/process/filesystem/sandbox/doctor/env) | 50+ passed, 1 skipped |
 | Windows-relevant coverage | ~90% (POSIX backends covered on the Ubuntu leg) |
-| `doctor`, `doctor --json`, `scan --help`, `agentic --help`, `web --help` (Windows) | exit 0 |
+| CLI modes on Windows (`scan`/`sca`/`web`/`agentic`) | exit 0 + artifacts |
+| SARIF 2.1.0 / `doctor --json` schema | valid |
 | ruff / black (new modules) | clean |
-| CI matrix | Ubuntu + Windows × Python 3.10–3.13 (`.github/workflows/windows-support.yml`) |
+| CI matrix | Ubuntu + Windows × Python 3.10–3.13, plus a `modes` parity job |
 
 Linux regression is covered by the repo's existing `tests.yml` on the Ubuntu leg.
 
