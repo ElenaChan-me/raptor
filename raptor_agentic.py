@@ -34,8 +34,15 @@ from core.sandbox import SANDBOX_ENGAGE_EXIT_CODE, SandboxSetupError
 from core.run.safe_io import safe_run_mkdir
 from core.schema_constants import VULN_TYPE_TO_CWE as _CWE_FROM_VULN_TYPE
 from core.security.cc_trust import check_repo_claude_trust, set_trust_override
+from core.platform import get_platform
+from core.filesystem import get_filesystem
 
 logger = get_logger()
+
+# Interpreter used to spawn child RAPTOR scripts (scanner, codeql agent, …).
+# "python3" on POSIX (unchanged); the running interpreter on Windows, which has
+# no "python3" command.
+_PYTHON_EXE = get_platform().python_executable()
 
 
 def _tuning_default(key: str) -> int:
@@ -1555,7 +1562,7 @@ Examples:
                 # operator even on Ctrl-C.
                 try:
                     if p.exists():
-                        shutil.rmtree(str(p))
+                        get_filesystem().remove_tree(str(p))
                 except OSError as e:
                     try:
                         sys.stderr.write(
@@ -1855,7 +1862,7 @@ Examples:
             if _git_temp_dir and _git_temp_dir.exists():
                 import shutil
                 try:
-                    shutil.rmtree(str(_git_temp_dir))
+                    get_filesystem().remove_tree(str(_git_temp_dir))
                 except Exception as e:
                     logger.debug(f"Failed to clean temp git dir: {e}")
             completed = threat_model_phase.get("completed", False)
@@ -1953,7 +1960,7 @@ Examples:
     if run_semgrep:
         print("\n[*] Running Semgrep analysis...")
         semgrep_cmd = [
-            "python3",
+            _PYTHON_EXE,
             str(script_root / "packages/static-analysis/scanner.py"),
             "--repo", str(repo_path),
             "--policy_groups", args.policy_groups,
@@ -1986,7 +1993,7 @@ Examples:
     if run_codeql:
         print("\n[*] Running CodeQL analysis...")
         codeql_cmd = [
-            "python3",
+            _PYTHON_EXE,
             str(script_root / "packages/codeql/agent.py"),
             "--repo", str(repo_path),
             "--out", str(out_dir / "codeql"),
@@ -2498,7 +2505,7 @@ Examples:
         if validated_findings_path.exists():
             logger.info("Using findings from Phase 2 for analysis")
             analysis_cmd = [
-                "python3",
+                _PYTHON_EXE,
                 str(script_root / "packages/llm_analysis/agent.py"),
                 "--repo", str(repo_path),
                 "--findings", str(validated_findings_path),
@@ -2507,7 +2514,7 @@ Examples:
             ]
         else:
             analysis_cmd = [
-                "python3",
+                _PYTHON_EXE,
                 str(script_root / "packages/llm_analysis/agent.py"),
                 "--repo", str(repo_path),
                 "--sarif"
@@ -3401,7 +3408,7 @@ Examples:
     if _git_temp_dir and _git_temp_dir.exists():
         import shutil
         try:
-            shutil.rmtree(str(_git_temp_dir))
+            get_filesystem().remove_tree(str(_git_temp_dir))
             logger.debug(f"Cleaned up temp git dir: {_git_temp_dir}")
         except Exception as e:
             logger.debug(f"Failed to clean temp git dir: {e}")
