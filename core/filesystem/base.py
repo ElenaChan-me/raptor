@@ -56,3 +56,14 @@ class FilesystemBase(ABC):
         p = Path(path)
         p.mkdir(parents=True, exist_ok=True)
         return p
+
+    def remove_tree(self, path: os.PathLike) -> None:
+        """Recursively delete a directory tree.
+
+        POSIX default is a plain ``shutil.rmtree``. Windows overrides to clear
+        read-only bits (git objects are read-only there, so rmtree hits
+        ``WinError 5``).
+        """
+        import shutil
+
+        shutil.rmtree(path)

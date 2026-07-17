@@ -39,6 +39,12 @@ class WindowsPlatform(PlatformBase):
         except Exception:
             return False
 
+    def python_executable(self) -> str:
+        # 'python3' is not a Windows command; use the running interpreter.
+        import sys
+
+        return sys.executable
+
     def total_ram_mb(self) -> int:
         try:
             import win32api  # type: ignore

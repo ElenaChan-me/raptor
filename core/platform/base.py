@@ -64,6 +64,14 @@ class PlatformBase(ABC):
         """Return the null device path (``/dev/null`` or ``NUL``)."""
         return os.devnull
 
+    def python_executable(self) -> str:
+        """Command used to spawn a Python-interpreter subprocess.
+
+        POSIX default is ``"python3"`` (unchanged behaviour). Windows has no
+        ``python3`` command, so it overrides with the running interpreter.
+        """
+        return "python3"
+
     def total_ram_mb(self) -> int:
         """Total physical RAM in MB, or a conservative fallback.
 

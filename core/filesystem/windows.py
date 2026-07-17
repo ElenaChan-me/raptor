@@ -35,6 +35,25 @@ class WindowsFilesystem(FilesystemBase):
         # No executable bit on Windows; runnability is by extension/association.
         return None
 
+    def remove_tree(self, path: os.PathLike) -> None:
+        # Windows marks git objects read-only, so rmtree fails with WinError 5.
+        # Clear the read-only bit on each failing entry and retry.
+        import shutil
+        import stat
+
+        def _clear_readonly(func, target, _exc):
+            try:
+                os.chmod(target, stat.S_IWRITE)
+                func(target)
+            except OSError:
+                pass
+
+        # onexc (Python 3.12+) supersedes the deprecated onerror; support both.
+        try:
+            shutil.rmtree(path, onexc=_clear_readonly)  # type: ignore[call-arg]
+        except TypeError:
+            shutil.rmtree(path, onerror=_clear_readonly)
+
     def long_path(self, path: os.PathLike) -> str:
         p = os.path.abspath(os.fspath(path))
         if p.startswith("\\\\?\\"):
