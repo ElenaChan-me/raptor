@@ -111,9 +111,10 @@ jobs:
           core/sandbox/linux.py core/sandbox/macos.py
           --ignore-missing-imports --exclude tests
 
-  # End-to-end scan parity: a real Semgrep scan must complete with exit 0 and
-  # emit findings + SARIF on BOTH Ubuntu and Windows.
-  scan:
+  # End-to-end CLI-mode parity: scan / sca / agentic must complete with exit 0
+  # and emit their artifacts on BOTH Ubuntu and Windows. (web needs a live URL;
+  # validate is not a raptor.py mode — it runs via `agentic --validate`.)
+  modes:
     strategy:
       fail-fast: false
       matrix:
@@ -153,3 +154,18 @@ jobs:
           assert results, "SARIF has no findings"
           print("SARIF findings:", len(results), "in", out)
           PY
+      - name: Run sca (must exit 0, emit findings.json)
+        shell: bash
+        env:
+          RAPTOR_DIR: ${{ github.workspace }}
+        run: |
+          printf 'requests==2.31.0\nurllib3==2.0.0\n' > _scanfix/requirements.txt
+          python raptor.py sca --repo _scanfix
+          test -f "$(ls -td out/sca_* | head -1)/findings.json"
+      - name: Run agentic (no CodeQL, no LLM keys — must exit 0 with report)
+        shell: bash
+        env:
+          RAPTOR_DIR: ${{ github.workspace }}
+        run: |
+          python raptor.py agentic --repo _scanfix --no-codeql
+          test -f "$(ls -td out/agentic_* | head -1)/agentic-report.md"
