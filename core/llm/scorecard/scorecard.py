@@ -47,7 +47,10 @@ itself — no separate lock file to manage.
 
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl  # POSIX-only advisory file locking; absent on Windows.
+except ImportError:  # pragma: no cover - Windows path
+    fcntl = None  # type: ignore[assignment]
 import math
 import random
 import time
@@ -969,10 +972,12 @@ class ModelScorecard:
             lock_path = path.with_suffix(path.suffix + ".lock")
             self.lock_fh = open(lock_path, "a+", encoding="utf-8")
             try:
-                fcntl.flock(
-                    self.lock_fh.fileno(),
-                    fcntl.LOCK_EX if self.write else fcntl.LOCK_SH,
-                )
+                # No fcntl on Windows: proceed lock-free (single-process runs).
+                if fcntl is not None:
+                    fcntl.flock(
+                        self.lock_fh.fileno(),
+                        fcntl.LOCK_EX if self.write else fcntl.LOCK_SH,
+                    )
             except OSError as e:
                 # NFS / unusual filesystems may not support flock.
                 # Log once and proceed lock-free; correctness in that
@@ -1054,7 +1059,8 @@ class ModelScorecard:
             finally:
                 if self.lock_fh is not None:
                     try:
-                        fcntl.flock(self.lock_fh.fileno(), fcntl.LOCK_UN)
+                        if fcntl is not None:
+                            fcntl.flock(self.lock_fh.fileno(), fcntl.LOCK_UN)
                     except OSError as e:
                         # Unlock failures are non-fatal — the fd close
                         # below releases any kernel-held advisory lock
