@@ -59,6 +59,16 @@ The existing Linux kernel sandbox (`context.py`, `landlock.py`, `seccomp.py`,
 namespaces) is untouched and remains the primary isolation path on Linux/macOS.
 The Level-1 facade is a portable minimum that also gives Windows a real sandbox.
 
+### All CLI modes share the Windows execution base
+
+`scan`, `sca`, `web` and `agentic` all reach the OS through the same four layers
+(Platform / Process / Filesystem / Sandbox) — no per-mode Windows code. Child
+processes go through `core.sandbox.run` (→ Job Object on Windows); the child
+interpreter comes from `get_platform().python_executable()`; temp-dir cleanup
+uses `get_filesystem().remove_tree()`. A mode "works on Windows" once its
+POSIX-only calls are guarded or routed through these layers — the execution
+substrate is already OS-agnostic.
+
 ### `scan` execution on Windows
 
 The scanner (`packages/static-analysis/scanner.py`) runs Semgrep through

@@ -4,6 +4,31 @@ Notable changes to this fork. The base RAPTOR version is unchanged
 (`RaptorConfig.VERSION`); the fork marker uses SemVer build metadata so
 compatibility is explicit: `3.0.0+windows.1`.
 
+## [3.0.0+windows.3] — all CLI modes on Windows
+
+`sca`, `web` and `agentic` (incl. `agentic --validate`) now run to completion on
+Windows, alongside `scan`. All modes spawn children under the Job Object and
+produce Linux-equivalent JSON/artifacts and exit codes.
+
+### Added
+- `core/platform` `python_executable()` (POSIX `python3` / Windows interpreter).
+- `core/filesystem` `remove_tree()` (Windows clears read-only git objects).
+- CI: `sca` and `agentic` end-to-end parity steps (Ubuntu + Windows).
+- Tests for `python_executable()` and `remove_tree()`.
+
+### Fixed (Windows only; POSIX unchanged)
+- `raptor_agentic.py` — spawn the child interpreter via the platform layer
+  (`"python3"` is not a Windows command → exit 9009) and clean git temp dirs via
+  the filesystem layer (`WinError 5` on read-only git objects).
+- `core/inventory/{builder,_reach_cache,reach_verdict_log}.py` — guard
+  `O_NOFOLLOW` / `fcntl` (POSIX-only).
+- `core/llm/scorecard/scorecard.py` — guard `fcntl` import + flock (lock-free on
+  Windows).
+
+### Notes
+- `validate` is not a `raptor.py` mode; the pipeline runs via `agentic --validate`.
+- CodeQL and a named-pipe credential dispatcher remain future work.
+
 ## [3.0.0+windows.2] — native Windows `scan`
 
 `raptor.py scan` now runs to completion on Windows, producing Linux-equivalent

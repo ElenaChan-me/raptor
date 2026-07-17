@@ -13,7 +13,12 @@ Status is tracked per phase. This document is updated at the end of each phase.
 | `doctor` (text) | ✅ | ✅ | ✅ exits 0 |
 | `doctor --json` (GUI report) | ✅ | ✅ | ✅ |
 | `scan` full run (Semgrep → JSON + SARIF, exit codes) | ✅ | ✅ | ✅ |
-| `sca` / `agentic` / `validate` / `web` full run | ✅ | ✅ | 🚧 next |
+| `sca` full run (deps → findings.json / SBOM / SARIF) | ✅ | ✅ | ✅ |
+| `agentic` full run (scan + SCA + dedup + analysis) | ✅ | ✅ | ✅ |
+| `agentic --validate` (validation pipeline) | ✅ | ✅ | ✅ |
+| `web` scan | ✅ | ✅ | ✅ |
+| CodeQL analysis (`--codeql`) | ✅ | ✅ | 🚧 next |
+| LLM analysis in `agentic` (needs API key) | ✅ | ✅ | ✅ (key-gated, as Linux) |
 | Level-1 sandbox (Job Object) | n/a | n/a | ✅ |
 | Kernel sandbox isolation | ✅ (Landlock/seccomp/ns) | ⚠️ partial (Seatbelt) | ❌ Level 2 (future) |
 | UTF-8 stdio (no cp932) | ✅ | ✅ | ✅ |
@@ -79,6 +84,29 @@ artifacts:
   so they match Linux.
 - Semgrep must be on `PATH` (same requirement as Linux). CodeQL is separate
   (`--no-codeql` for a Semgrep-only scan).
+
+## All CLI modes on Windows
+
+Every CLI mode runs through the same Windows execution base (Platform / Process /
+Filesystem / Sandbox). Child processes are spawned under the **Job Object**
+(`core.sandbox.run` → Windows backend), output is UTF-8, and exit codes come from
+the shared mode handlers, so they match Linux.
+
+- `scan`, `sca`, `web` run out of the box.
+- `agentic` (and `agentic --validate`) complete after routing the child
+  interpreter and temp-dir cleanup through the platform/filesystem layers and
+  guarding a few POSIX-only calls (`O_NOFOLLOW`, `fcntl`).
+- `validate` is **not** a `raptor.py` mode (RAPTOR itself says so); the validation
+  pipeline runs via `agentic --validate`.
+- The credential-isolation dispatcher uses Unix domain sockets on Linux; on
+  Windows it falls back to **env-direct** credential propagation (the tool's own
+  built-in fallback). A named-pipe/TCP-loopback dispatcher is future work.
+
+### Residual POSIX dependencies (not hit by the CLI modes on Windows)
+
+- `core/sandbox/netns_coordinator.py`, `_proxy_bridge.py` — `fcntl` for the Linux
+  network-namespace proxy; only imported on the Linux sandbox path.
+- `socket.AF_UNIX` credential dispatcher — env-direct fallback active on Windows.
 
 ## Phase progress
 
