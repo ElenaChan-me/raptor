@@ -43,7 +43,11 @@ increments. Same pattern as ``llm_scorecard`` (q.v.).
 from __future__ import annotations
 
 import atexit
-import fcntl
+
+try:
+    import fcntl  # POSIX-only advisory locking; absent on Windows.
+except ImportError:  # pragma: no cover - Windows path
+    fcntl = None  # type: ignore[assignment]
 import os
 import threading
 from datetime import datetime, timezone
@@ -136,7 +140,9 @@ def _merge_disk(path: Path, increments: Dict[str, Dict[str, int]]) -> None:
     # ``a+`` semantics — create if absent, never written to. flock
     # operates on the inode so the lock-file's contents are irrelevant.
     with open(lock_path, "a+") as lock_fh:
-        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
+        # No fcntl on Windows: proceed lock-free (single-process runs).
+        if fcntl is not None:
+            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
         try:
             if path.exists():
                 try:
@@ -168,7 +174,8 @@ def _merge_disk(path: Path, increments: Dict[str, Dict[str, int]]) -> None:
                 slot["last_seen_at"] = now
             save_json(path, data)
         finally:
-            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+            if fcntl is not None:
+                fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
 
 
 def _redeposit(increments: Dict[str, Dict[str, int]]) -> None:
