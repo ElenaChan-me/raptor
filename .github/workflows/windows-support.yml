@@ -135,17 +135,12 @@ jobs:
           pip install -r requirements.txt
           pip install semgrep
           if [ "${{ runner.os }}" = "Windows" ]; then pip install pywin32; fi
-      - name: Prepare a tiny vulnerable fixture
-        shell: bash
-        run: |
-          mkdir -p _scanfix
-          printf 'import subprocess\nsubprocess.run(cmd, shell=True)\neval(input())\n' > _scanfix/vuln.py
-      - name: Run scan (must exit 0, emit SARIF findings)
+      - name: Run scan on the parity fixture (exit 0 + SARIF + fingerprint)
         shell: bash
         env:
           RAPTOR_DIR: ${{ github.workspace }}
         run: |
-          python raptor.py scan --repo _scanfix --no-codeql
+          python raptor.py scan --repo test/windows_parity/samples/sample_b_vulns --no-codeql
           python - <<'PY'
           import glob, json, os
           out = sorted(glob.glob("out/scan_*"), key=os.path.getmtime)[-1]
@@ -154,18 +149,22 @@ jobs:
           assert results, "SARIF has no findings"
           print("SARIF findings:", len(results), "in", out)
           PY
+          # Parity fingerprint: the sha256 must be IDENTICAL on the Ubuntu and
+          # Windows legs (same scanner + Semgrep engine; env fields excluded).
+          out=$(ls -td out/scan_* | head -1)
+          echo "PARITY (${{ runner.os }}):"
+          python test/windows_parity/parity_compare.py fingerprint "$out/combined.sarif" | tail -1
       - name: Run sca (must exit 0, emit findings.json)
         shell: bash
         env:
           RAPTOR_DIR: ${{ github.workspace }}
         run: |
-          printf 'requests==2.31.0\nurllib3==2.0.0\n' > _scanfix/requirements.txt
-          python raptor.py sca --repo _scanfix
+          python raptor.py sca --repo test/windows_parity/samples/sample_c_sca
           test -f "$(ls -td out/sca_* | head -1)/findings.json"
       - name: Run agentic (no CodeQL, no LLM keys — must exit 0 with report)
         shell: bash
         env:
           RAPTOR_DIR: ${{ github.workspace }}
         run: |
-          python raptor.py agentic --repo _scanfix --no-codeql
+          python raptor.py agentic --repo test/windows_parity/samples/sample_b_vulns --no-codeql
           test -f "$(ls -td out/agentic_* | head -1)/agentic-report.md"
