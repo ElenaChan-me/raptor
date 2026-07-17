@@ -1,0 +1,7 @@
+# Sample C — dependency-vulnerability fixture for `sca`.
+# Old pinned versions with known advisories; SCA (OSV) must report the same
+# advisories on Windows and Linux.
+requests==2.19.1
+urllib3==1.24.1
+pyyaml==5.1
+jinja2==2.10
