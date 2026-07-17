@@ -43,6 +43,19 @@ def test_ensure_dir_creates(tmp_path):
     assert created.is_dir()
 
 
+def test_remove_tree_deletes_readonly(tmp_path):
+    import os
+    import stat
+
+    root = tmp_path / "tree"
+    (root / "sub").mkdir(parents=True)
+    f = root / "sub" / "ro.txt"
+    f.write_text("x")
+    os.chmod(f, stat.S_IREAD)  # read-only: the Windows rmtree failure mode
+    get_filesystem().remove_tree(root)
+    assert not root.exists()
+
+
 class TestPosixBackendsPortableLogic:
     """The POSIX backends' path logic has no syscalls, so it is testable on
     any OS (the actual POSIX process spawn is exercised on the Ubuntu CI leg).

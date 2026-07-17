@@ -40,6 +40,19 @@ def test_user_name_is_nonempty_string():
     assert get_platform().user_name() != ""
 
 
+def test_python_executable_is_usable():
+    exe = get_platform().python_executable()
+    assert isinstance(exe, str) and exe
+    if IS_WIN:
+        assert exe == sys.executable  # 'python3' is not a Windows command
+    else:
+        assert exe == "python3"
+
+
+def test_total_ram_mb_is_positive():
+    assert get_platform().total_ram_mb() > 0
+
+
 def test_devnull_is_os_null_device():
     import os
 
