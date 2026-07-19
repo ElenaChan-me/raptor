@@ -154,6 +154,17 @@ jobs:
           out=$(ls -td out/scan_* | head -1)
           echo "PARITY (${{ runner.os }}):"
           python test/windows_parity/parity_compare.py fingerprint "$out/combined.sarif" | tail -1
+      - name: Stage scan SARIF for the parity gate
+        shell: bash
+        run: |
+          out=$(ls -td out/scan_* | head -1)
+          mkdir -p parity
+          cp "$out/combined.sarif" parity/combined.sarif
+      - name: Upload scan SARIF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-sarif-${{ matrix.os }}
+          path: parity/combined.sarif
       - name: Run sca (must exit 0, emit findings.json)
         shell: bash
         env:
@@ -168,3 +179,36 @@ jobs:
         run: |
           python raptor.py agentic --repo test/windows_parity/samples/sample_b_vulns --no-codeql
           test -f "$(ls -td out/agentic_* | head -1)/agentic-report.md"
+
+  # Parity gate: the Ubuntu and Windows scan findings must match after excluding
+  # environment fields (paths / time / UUIDs / drive / separators / order).
+  # Prints "PARITY PASS" or "PARITY FAILED"; a mismatch fails the workflow.
+  parity-check:
+    needs: modes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download Ubuntu scan SARIF
+        uses: actions/download-artifact@v4
+        with:
+          name: parity-sarif-ubuntu-latest
+          path: ubuntu
+      - name: Download Windows scan SARIF
+        uses: actions/download-artifact@v4
+        with:
+          name: parity-sarif-windows-latest
+          path: windows
+      - name: Compare Ubuntu vs Windows findings (gate)
+        run: |
+          echo "== Ubuntu vs Windows scan parity =="
+          if python test/windows_parity/parity_compare.py compare \
+               ubuntu/combined.sarif windows/combined.sarif; then
+            echo "PARITY PASS"
+          else
+            echo "PARITY FAILED"
+            exit 1
+          fi

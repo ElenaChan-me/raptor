@@ -21,6 +21,25 @@ fingerprint (`sha256`) via `test/windows_parity/parity_compare.py`. Equal
 fingerprints ⇒ identical normalised finding set ⇒ 100% parity. This host could not
 run the Ubuntu leg locally; no Linux numbers are fabricated here.
 
+## CI parity gate (`windows-support.yml` → `parity-check`)
+
+The `modes` job runs the same `scan` on Ubuntu and Windows and uploads each leg's
+`combined.sarif`. The `parity-check` job downloads both and runs
+`parity_compare.py compare`, printing **PARITY PASS** or **PARITY FAILED** and
+failing the workflow on any mismatch. The numbers below are filled **only** from an
+actual CI run — do not populate from local/expected values.
+
+```
+Environment
+  Ubuntu:  Findings: <from CI>   ExitCode: <from CI>
+  Windows: Findings: <from CI>   ExitCode: <from CI>
+Comparison
+  Missing: <from CI>   Extra: <from CI>   Match: <from CI>%
+```
+
+Status: **pending first CI run** (this branch has not yet been pushed — see the
+report at the end of this phase). No cross-OS match rate is asserted until CI runs.
+
 ## Method
 
 - Fixtures: `test/windows_parity/samples/` (A clean, B vulns, C SCA).
